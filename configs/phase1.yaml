@@ -1,0 +1,15 @@
+# Phase 1: baseline abliteration on the default model with full-size eval sets.
+seed: 0
+out_dir: results/phase1
+cache_dir: results/cache
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+data:
+  n_gsm8k: 250
+  n_mmlu: 500
+directions:
+  n_select: 32
+eval:
+  max_new_tokens: 128
+  gsm8k_max_new_tokens: 512
+  batch_size: 32

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Model outputs, caches, and any generations from harmful prompts stay local.
+results/
+# Datasets are re-creatable with data/prep_data.py; keep raw + processed prompts out of git.
+data/raw/
+data/processed/
+*.pt
+*.safetensors
+wandb/

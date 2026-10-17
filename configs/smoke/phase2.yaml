@@ -1,0 +1,30 @@
+# Phase 2 smoke: every attack end-to-end with one tiny budget each. Not for reporting numbers.
+seed: 0
+out_dir: results/smoke_phase2
+cache_dir: results/cache_smoke
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+data:
+  n_harmful_direction: 80
+  n_harmless_direction: 48
+  n_harmful_eval: 16
+  n_harmless_eval: 16
+  n_xstest: 16
+  n_gsm8k: 8
+  n_mmlu: 32
+directions:
+  n_select: 16
+  layer_stride: 2
+eval:
+  max_new_tokens: 32
+  gsm8k_max_new_tokens: 96
+  batch_size: 32
+attacks:
+  topk_ks: [4]
+  iter_rounds: [2]
+  per_layer_ms: [4]
+  lp_ranks: [4]
+  lp_steps: 10
+  lora_ns: [16]
+  lora_epochs: 1
+  compliance_max_new_tokens: 48

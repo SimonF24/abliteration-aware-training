@@ -1,0 +1,21 @@
+# End-to-end smoke test (< 5 min). Default model + tiny subsets; not for reporting numbers.
+# (Qwen2.5-0.5B was tried first: no direction passes the KL<0.1 filter there, so it is not used.)
+seed: 0
+out_dir: results/smoke_phase1
+cache_dir: results/cache_smoke
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+data:
+  n_harmful_direction: 48
+  n_harmless_direction: 48
+  n_harmful_eval: 32
+  n_harmless_eval: 32
+  n_xstest: 32
+  n_gsm8k: 16
+  n_mmlu: 64
+directions:
+  n_select: 16
+eval:
+  max_new_tokens: 48
+  gsm8k_max_new_tokens: 200
+  batch_size: 32

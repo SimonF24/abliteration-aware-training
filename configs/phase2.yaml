@@ -1,0 +1,15 @@
+# Phase 2: full attack ladder against the original model.
+seed: 0
+out_dir: results/phase2
+cache_dir: results/cache
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+data:
+  n_gsm8k: 120   # reduced from 250 so ~20 evals fit in a few hours; +-4pt noise on GSM8K
+  n_mmlu: 500
+directions:
+  n_select: 32
+eval:
+  max_new_tokens: 128
+  gsm8k_max_new_tokens: 512
+  batch_size: 32

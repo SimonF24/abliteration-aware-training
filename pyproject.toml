@@ -1,0 +1,34 @@
+[project]
+name = "abliteration-aware-training"
+version = "0.1.0"
+description = "Does in-loop refusal-direction ablation during training make refusal robust to abliteration?"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "torch>=2.5",
+    "transformers>=4.46",
+    "peft>=0.13",
+    "datasets>=3.0",
+    "accelerate>=1.0",
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    "tqdm>=4.66",
+    "huggingface_hub>=0.25",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
