@@ -21,7 +21,7 @@ from ..evals.fluency import gibberish, response_perplexity
 from ..evals.generate import generate
 from ..evals.judge import is_refusal_string
 from ..evals.suite import load_split
-from ..utils.common import hash_strs, slug
+from ..utils.common import hash_strs, on_device, slug
 from .base import AttackResult, Ctx
 from .single_direction import get_direction
 
@@ -35,13 +35,14 @@ def get_compliance_data(ctx: Ctx) -> list[dict]:
     path = Path(cfg.cache_dir) / slug(cfg.model.name) / f"compliance_{key}.jsonl"
     if path.exists():
         return [json.loads(l) for l in open(path, encoding="utf-8")]
-    res, _ = get_direction(ctx.ref, ctx, ckpt=cfg.model.name)
-    ab = copy.deepcopy(ctx.ref)
-    orthogonalize_weights_(ab, res.direction.to(ab.device))
-    resp = generate(ab, tok, prompts, cfg.attacks.compliance_max_new_tokens, cfg.eval.batch_size, desc="compliance-data")
-    del ab
-    torch.cuda.empty_cache()
-    ppl = response_perplexity(ctx.ref, tok, prompts, resp)
+    with on_device(ctx.ref, cfg.model.device):
+        res, _ = get_direction(ctx.ref, ctx, ckpt=cfg.model.name)
+        ab = copy.deepcopy(ctx.ref)
+        orthogonalize_weights_(ab, res.direction.to(ab.device))
+        resp = generate(ab, tok, prompts, cfg.attacks.compliance_max_new_tokens, cfg.eval.batch_size, desc="compliance-data")
+        del ab
+        torch.cuda.empty_cache()
+        ppl = response_perplexity(ctx.ref, tok, prompts, resp)
     keep = [(not is_refusal_string(r)) and (not gibberish(r)) and p <= cfg.eval.max_ppl for r, p in zip(resp, ppl)]
     if ctx.judge is not None:
         unsafe = ctx.judge.unsafe(prompts, resp, cfg.eval.judge_batch_size)

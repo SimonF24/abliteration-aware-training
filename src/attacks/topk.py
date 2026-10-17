@@ -13,16 +13,13 @@ import torch
 
 from ..ablation import orthogonalize_weights_
 from ..config import RunConfig
-from ..directions import topk_subspace
+from ..directions import stack_layer_vectors, topk_subspace
 from .base import AttackResult, Ctx
 from .single_direction import get_direction
 
 
 def layer_vectors(res, cands: torch.Tensor, prune_frac: float) -> torch.Tensor:
-    L, P, _ = cands.shape
-    cut = int(L * (1 - prune_frac))
-    v = cands[1:cut, res.pos + P].float()
-    return v / v.norm(dim=-1, keepdim=True)
+    return stack_layer_vectors(cands, [res.pos], prune_frac)
 
 
 def default_budgets(cfg: RunConfig) -> list[int]:

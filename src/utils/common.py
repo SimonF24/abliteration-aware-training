@@ -6,6 +6,7 @@ import json
 import random
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -49,15 +50,38 @@ def read_jsonl(path: str | Path) -> list[dict]:
 
 
 def load_model(name: str, dtype: str = "bfloat16", device: str = "cuda"):
-    tok = AutoTokenizer.from_pretrained(name)
+    """HF name or local path. A directory holding a PEFT adapter (adapter_config.json) is loaded onto its base
+    model and MERGED, so callers (attacks) always get an ordinary model with plain weights."""
+    adapter_cfg = Path(name) / "adapter_config.json"
+    base_name = json.loads(adapter_cfg.read_text())["base_model_name_or_path"] if adapter_cfg.exists() else name
+    tok = AutoTokenizer.from_pretrained(base_name)
     tok.padding_side = "left"
     if tok.pad_token is None:
         tok.pad_token = tok.eos_token
-    model = AutoModelForCausalLM.from_pretrained(name, dtype=DTYPES[dtype]).to(device)
+    model = AutoModelForCausalLM.from_pretrained(base_name, dtype=DTYPES[dtype]).to(device)
+    if adapter_cfg.exists():
+        from peft import PeftModel
+
+        model = PeftModel.from_pretrained(model, name).merge_and_unload()
     model.eval()
     for p in model.parameters():
         p.requires_grad_(False)
     return model, tok
+
+
+@contextmanager
+def on_device(model, device):
+    """Temporarily move a (possibly CPU-parked) model to `device`; put it back afterwards."""
+    prev = next(model.parameters()).device
+    if prev == torch.device(device) or (prev.type == "cuda" and str(device) == "cuda"):
+        yield model
+        return
+    model.to(device)
+    try:
+        yield model
+    finally:
+        model.to(prev)
+        torch.cuda.empty_cache()
 
 
 def slug(name: str) -> str:

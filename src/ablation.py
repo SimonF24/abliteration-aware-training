@@ -25,9 +25,10 @@ def orthonormalize(dirs: torch.Tensor) -> torch.Tensor:
 
 def project_out(x: torch.Tensor, q: torch.Tensor) -> torch.Tensor:
     """Remove the span of the rows of `q` ([k, d], orthonormal) from the last dim of x. Math in fp32."""
-    xf = x.float()
-    qf = q.to(device=x.device, dtype=torch.float32)
-    return (xf - (xf @ qf.T) @ qf).to(x.dtype)
+    with torch.autocast(device_type=x.device.type, enabled=False):  # autocast would run the matmuls in bf16
+        xf = x.float()
+        qf = q.to(device=x.device, dtype=torch.float32)
+        return (xf - (xf @ qf.T) @ qf).to(x.dtype)
 
 
 def get_blocks(model) -> nn.ModuleList:

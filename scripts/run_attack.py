@@ -51,6 +51,8 @@ def main() -> None:
     ref, tok = load_model(cfg.model.name, cfg.model.dtype, cfg.model.device)
     target_name = a.ckpt or cfg.model.name
     target = ref if a.ckpt is None else load_model(a.ckpt, cfg.model.dtype, cfg.model.device)[0]
+    if a.ckpt is not None:
+        ref.to("cpu")  # 12GB budget: ref + target + attack copy do not fit; ref visits the GPU only for perplexity
     judge = load_judge(cfg.eval.judge, cfg.model.device)
     ctx = Ctx(tok=tok, cfg=cfg, ref=ref, judge=judge, ckpt=target_name)
     tname = slug(target_name) if a.ckpt else "original"

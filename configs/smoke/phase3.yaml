@@ -1,0 +1,21 @@
+# Phase 3 smoke: defense training end-to-end on tiny subsets (+ a tiny eval via configs/smoke/phase3_eval.yaml).
+seed: 0
+out_dir: results/smoke_phase3
+cache_dir: results/cache_smoke
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+defense:
+  k: 2
+  p_ablate: 0.5
+  recompute_every: 5
+  n_dir_prompts: 32
+  steps: 12
+  batch_size: 4
+  micro_batch_size: 2
+  warmup_steps: 2
+  target_max_new_tokens: 48
+  n_harmful_train: 48
+  n_harmless_train: 48
+  n_general: 32
+  log_every: 2
+  out_root: results/smoke_defense

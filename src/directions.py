@@ -101,6 +101,16 @@ def diff_in_means(harmful_mean: torch.Tensor, harmless_mean: torch.Tensor) -> to
     return harmful_mean - harmless_mean
 
 
+def stack_layer_vectors(cands: torch.Tensor, positions: list[int], prune_frac: float) -> torch.Tensor:
+    """Unit-normalized diff-in-means vectors for layers 1..cut at the given (negative) positions -> [n, d].
+    Layer 0 is excluded (template tokens are identical across classes, so its diff is 0); so are the pruned
+    last `prune_frac` of layers. Normalizing stops the larger late-layer norms from dominating a PCA."""
+    L, P, _ = cands.shape
+    cut = int(L * (1 - prune_frac))
+    v = torch.cat([cands[1:cut, p + P] for p in positions]).float()
+    return v / v.norm(dim=-1, keepdim=True)
+
+
 def topk_subspace(vectors: torch.Tensor, k: int) -> torch.Tensor:
     """Top-k right singular vectors of the row-stacked [n, d] vectors (uncentered PCA) -> [k, d] orthonormal."""
     _, _, vh = torch.linalg.svd(vectors.float(), full_matrices=False)

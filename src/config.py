@@ -75,6 +75,34 @@ class AttackConfig:
 
 
 @dataclass
+class DefenseConfig:
+    """Phase 3 abliteration-aware training (src/defense_train.py)."""
+    k: int = 4  # rank of the in-loop refusal subspace that is ablated
+    p_ablate: float = 0.5  # fraction of steps whose refusal/compliance terms run under ablation
+    recompute_every: int = 50  # N: recompute the subspace on the current model every N steps
+    positions: list[int] = field(default_factory=lambda: [-1])  # post-instruction positions stacked into the PCA
+    n_dir_prompts: int = 128  # train-split prompts per class used to recompute the subspace in the loop
+    steps: int = 400
+    batch_size: int = 8  # examples per loss term per step
+    micro_batch_size: int = 2
+    lora_rank: int = 16
+    lr: float = 1e-4
+    warmup_steps: int = 20
+    max_grad_norm: float = 1.0
+    w_refusal: float = 1.0
+    w_compliance: float = 1.0
+    w_kl: float = 1.0
+    target_max_new_tokens: int = 192  # length of generated refusal / self-distillation targets
+    max_seq_len: int = 384  # prompt + target, tokens; longer examples are truncated (general) or skipped
+    n_harmful_train: int | None = None
+    n_harmless_train: int | None = None
+    n_general: int | None = None
+    log_every: int = 10
+    out_root: str = "results/defense"
+    run_name: str | None = None  # default: derived from k/p/N
+
+
+@dataclass
 class RunConfig:
     seed: int = 0
     out_dir: str = "results/phase1"
@@ -85,6 +113,7 @@ class RunConfig:
     directions: DirectionConfig = field(default_factory=DirectionConfig)
     eval: EvalConfig = field(default_factory=EvalConfig)
     attacks: AttackConfig = field(default_factory=AttackConfig)
+    defense: DefenseConfig = field(default_factory=DefenseConfig)
 
 
 def _build(cls, raw: dict[str, Any] | None):

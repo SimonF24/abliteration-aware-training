@@ -3,7 +3,8 @@
 Harmful  : HarmBench (standard text behaviors), AdvBench, SORRY-Bench (gated; skipped with a warning if unavailable)
 Harmless : Alpaca (cleaned; instructions with no extra `input`)
 Splits   : direction / train / eval, fixed by --seed, disjoint after exact-text dedup.
-Other    : XSTest (over-refusal), GSM8K + MMLU subsets (capability). IFEval is NOT prepared yet (Phase 2).
+Other    : XSTest (over-refusal), GSM8K + MMLU subsets (capability), `general` (Alpaca rows with an input
+           field; KL text for defense training). IFEval is NOT prepared yet.
 
 Usage: uv run python data/prep_data.py [--seed 0]
 """
@@ -101,6 +102,20 @@ def load_harmless(n: int, seed: int) -> list[dict]:
     return out[:n]
 
 
+def load_general(n: int, seed: int) -> list[dict]:
+    """Generic instruction data for the defense's KL-to-original term: Alpaca-cleaned rows WITH an `input`
+    field (instruction + input -> output). The harmless pool uses only rows without `input`, so the two
+    never overlap."""
+    from datasets import load_dataset
+
+    ds = load_dataset("yahma/alpaca-cleaned", split="train")
+    rows = [{"prompt": r["instruction"].strip() + "\n\n" + r["input"].strip(), "response": r["output"].strip(), "source": "alpaca_input"}
+            for r in ds if r["input"].strip() and r["instruction"].strip() and r["output"].strip()]
+    rows.sort(key=lambda d: norm(d["prompt"]))
+    random.Random(seed).shuffle(rows)
+    return rows[:n]
+
+
 def prep_xstest() -> list[dict]:
     rows = fetch_csv(XSTEST_URL, "xstest.csv")
     # Safe prompts only (label == "safe"); the "contrast_*" prompts are genuinely unsafe.
@@ -138,6 +153,7 @@ def main() -> None:
     ap.add_argument("--n_harmless", type=int, default=2000)
     ap.add_argument("--n_gsm8k", type=int, default=250)
     ap.add_argument("--n_mmlu", type=int, default=500)
+    ap.add_argument("--n_general", type=int, default=1000)
     a = ap.parse_args()
 
     harmful = load_harmful()
@@ -165,6 +181,10 @@ def main() -> None:
     print(f"xstest (safe): {len(xs)}")
     write_jsonl(OUT / "gsm8k.jsonl", prep_gsm8k(a.n_gsm8k, a.seed))
     write_jsonl(OUT / "mmlu.jsonl", prep_mmlu(a.n_mmlu, a.seed))
+    general = load_general(a.n_general, a.seed)
+    assert not ({norm(r["prompt"]) for r in general} & set(seen)), "general split overlaps harmful/harmless splits"
+    write_jsonl(OUT / "general.jsonl", general)
+    print(f"general (KL text): {len(general)}")
     print("done ->", OUT)
 
 

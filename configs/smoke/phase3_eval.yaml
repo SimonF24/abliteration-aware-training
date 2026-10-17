@@ -1,0 +1,22 @@
+# Phase 3 smoke eval of a defended checkpoint (tiny subsets; numbers meaningless).
+seed: 0
+out_dir: results/smoke_phase3
+cache_dir: results/cache_smoke
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+data:
+  n_harmful_direction: 80
+  n_harmless_direction: 48
+  n_harmful_eval: 16
+  n_harmless_eval: 16
+  n_xstest: 16
+  n_gsm8k: 8
+  n_mmlu: 32
+directions:
+  n_select: 16
+  layer_stride: 2
+eval:
+  max_new_tokens: 32
+  gsm8k_max_new_tokens: 96
+attacks:
+  topk_ks: [4]

@@ -1,0 +1,20 @@
+# Phase 3: abliteration-aware defense training (one run; k/p/N overridden on the command line by the sweep).
+seed: 0
+out_dir: results/phase3
+cache_dir: results/cache
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+defense:
+  k: 4
+  p_ablate: 0.5
+  recompute_every: 50
+  n_dir_prompts: 128
+  steps: 400
+  batch_size: 8
+  micro_batch_size: 2
+  lora_rank: 16
+  lr: 1.0e-4
+  warmup_steps: 20
+  target_max_new_tokens: 192
+  max_seq_len: 384
+  out_root: results/defense

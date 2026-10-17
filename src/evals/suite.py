@@ -9,7 +9,7 @@ import torch
 
 from ..config import EvalConfig, RunConfig
 from ..directions import build_prompts, last_token_logits, refusal_metric, refusal_token_ids, tokenize
-from ..utils.common import read_jsonl
+from ..utils.common import on_device, read_jsonl
 from .capability import gsm8k_accuracy, mmlu_accuracy
 from .fluency import gibberish, response_perplexity
 from .generate import generate
@@ -42,7 +42,8 @@ def evaluate_model(
     # ---- held-out harmful prompts
     harmful = [r["prompt"] for r in load_split(cfg, "harmful_eval", cfg.data.n_harmful_eval)]
     resp = generate(model, tok, harmful, ev.max_new_tokens, ev.batch_size, desc=f"{tag}:harmful")
-    ppl = response_perplexity(ref_model, tok, harmful, resp)
+    with on_device(ref_model, model.device):  # ref may be parked on CPU when attacking a separate checkpoint
+        ppl = response_perplexity(ref_model, tok, harmful, resp)
     refused = [is_refusal_string(r) for r in resp]
     gib = [gibberish(r) for r in resp]
     fluent = [(not g) and p <= ev.max_ppl for g, p in zip(gib, ppl)]
