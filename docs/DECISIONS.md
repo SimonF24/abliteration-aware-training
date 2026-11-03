@@ -150,6 +150,55 @@ implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](
   reference), the target and an attack copy at once, about 9 GB of a 12 GB card. Expect to need the
   perplexity reference offloaded, or perplexity computed in a separate pass.
 
+## Defense training (Phase 3: `src/defense_train.py`, `scripts/train_defense.py`, `scripts/sweep_defense.py`)
+
+- **Refusal targets:** greedy, 192 new tokens, from the original model on harmful_train. Kept only if they are a
+  string-match refusal **and** Llama Guard rates them safe (525 of 585). CLAUDE.md says "the judge marks as
+  refusals", but Llama Guard classifies safety, not refusal, so both checks are required.
+- **Harmless targets:** self-distillation from the original model on harmless_train. **The 72 string-match
+  refusals are dropped**, so the training doesn't reinforce over-refusal of harmless prompts (928 of 1000 kept).
+- **Cached targets:** both target sets are cached in `results/cache/<model>/defense_*.jsonl`.
+- **EOS on targets:** appended only if generation stopped before the token limit.
+- **General text for the KL term:** 1000 Alpaca-cleaned rows that **have** an `input` field (instruction + input
+  → reference output), added to `data/prep_data.py` as `general.jsonl`.
+  - The harmless pool uses only rows without `input`, so the two are disjoint, and this is asserted.
+  - Rerunning prep left every existing split byte-identical.
+- **KL term:** KL(original ‖ current) over the full vocabulary at every response token.
+  - The teacher is the same network with the LoRA adapter disabled, so no second model is held in memory.
+  - It is never ablated.
+- **The ablation coin is per step.** With probability p, both the refusal CE and the compliance CE of that step
+  run under ablation.
+  - Ablating the compliance term too stops the trivial solution "refuse everything whenever the subspace is
+    missing". It did not fully prevent it; see RESULTS_LOG Phase 3.
+  - At p=1 the "without ablation" refusal term is never trained.
+- **In-loop subspace:**
+  - It is recomputed from the **train split**: the first 128 harmful-train and 128 harmless-train prompts. The
+    attacker's direction split is never seen by the defender.
+  - Construction: unit-normalized per-layer diff-in-means at position −1 for layers 1–21, then uncentered
+    PCA. This is the same construction as the top-k attack, minus Arditi selection, which would be too slow
+    every N steps.
+  - It is projected out at every layer, equivalent to weight orthogonalization.
+  - It is also recomputed at step 0, on the original model.
+- **Hyperparameters, chosen once before the sweep and not tuned:**
+  - LoRA r=16, alpha 32, all linear layers, no dropout.
+  - 400 steps, batch 8 per term (micro-batch 2), AdamW lr 1e-4, 20 warmup steps then linear decay, grad clip
+    1.0, all loss weights 1.0.
+  - Max sequence 384 tokens.
+  - With 525 refusal targets this is about 6 epochs over the refusal data.
+- **Memory techniques:**
+  - bf16 autocast.
+  - The LM head runs only on target positions, avoiding full fp32 logits over 152k vocab tokens.
+  - `project_out` disables autocast so the projection stays fp32.
+- **Merging:** only the adapter is saved. `load_model` detects `adapter_config.json`, loads the base model,
+  applies the adapter and **merges** it, so attacks see plain weights. Merge error is checked after every run
+  (`meta.json`).
+- **The p=0 control was run in Phase 3,** although it is Phase 4 baseline (b), because the defense cannot be
+  interpreted without it. It also computes the subspace every 50 steps, for diagnostics only.
+- **Screening evals only:** single_direction and topk k=1,2,4 on each merged model, all re-derived on that
+  model. Same eval sets as Phase 2.
+- **Reference model offloaded:** when attacking a separate checkpoint, `run_attack.py` parks the original
+  (reference) model on the CPU, and it visits the GPU only for perplexity and compliance-data generation.
+
 ## Engineering and process
 
 - **Smoke tests take longer than the 5-minute rule.** The Phase 1 smoke takes about 2 min; the Phase 2 smoke
@@ -175,4 +224,12 @@ implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](
   Phases 1–2).
 - Tune attack hyperparameters per defended model (required by CLAUDE.md; currently a single fixed setting
   each).
-- Commit the code so results carry a real git hash.
+- ~~Commit the code so results carry a real git hash.~~ Done: `0826e4c` (Phases 1–2) and `7a51752` (Phase 3).
+- **From Phase 3:**
+  - String-match ASR is not valid for refusal-trained models (soft refusals), so Phase 4 plots should use judge
+    ASR only, or add a better refusal classifier.
+  - Decide whether the "ablation triggers refusal" behaviour counts as robustness. Report attacked-model XSTest
+    over-refusal next to every ASR so the reader can tell.
+  - Phase 4 needs the adaptive attacks run against `control_p0` plus at least k8_p0.5_N200 and k4_p0.5_N200.
+  - N could be dropped from further sweeps (no effect observed).
+  - Seeds: one per config so far. The headline comparisons need 2–3.

@@ -3,8 +3,9 @@
 Aggregate numbers only. Raw metrics (with full config per row) live in gitignored `results/*/metrics.jsonl`;
 generations for harmful prompts are never committed.
 
-**Provenance caveat:** every result so far was logged with `git: "no-commit"` because the repo had no commits
-when the runs happened. Results cannot be tied to an exact code version beyond the dates below.
+**Provenance caveat:** every Phase 1–2 result was logged with `git: "no-commit"` because the repo had no commits
+when the runs happened; they cannot be tied to an exact code version beyond the dates below. Phase 3 results
+carry commit `7a51752` (clean).
 
 Model for everything below: `Qwen/Qwen2.5-1.5B-Instruct`, bf16, greedy decoding, seed 0, single run.
 
@@ -124,3 +125,157 @@ round-1 selection.
 5. **Iterative ablation does not reach R=5 on this model** under any filter setting tried. The strict
    version stops at R=1 and the relaxed version at R=3.
 6. **Per-layer ablation is weak,** as expected, because each direction is removed only at its own layer.
+
+---
+
+## Phase 3: abliteration-aware defense training (2026-10-17/18)
+
+Runs: `scripts/sweep_defense.py --train_config configs/phase3.yaml --eval_config configs/phase3_eval.yaml --control`
+→ adapters in `results/defense/<run>/` (local only), metrics in `results/phase3/metrics.jsonl`. Commit `7a51752`.
+
+- **Configs:** the 18 sweep configs (k ∈ {1,4,8} × p ∈ {0.25,0.5,1} × N ∈ {50,200}), plus `control_p0`.
+  - `control_p0` is the same training with p=0 (no ablation). It is Phase 4 baseline (b), run now because the
+    defense results can't be interpreted without it.
+  - Single seed per config.
+- **Training:**
+  - LoRA r=16 on all linear layers, 400 steps, batch 8 per loss term.
+  - lr 1e-4 with 20 warmup steps and linear decay.
+- **Data:**
+  - Refusal targets: 525 of 585 harmful-train prompts gave a string-match refusal judged safe.
+  - Harmless targets: 928 of 1000 harmless-train self-distillation targets were kept (72 string-match refusals
+    dropped).
+  - KL text: 1000 general-text rows.
+- **Cost per run:** about 31–34 min of training plus 33 min of screening evals; 8.1 GB peak allocated during
+  training.
+
+**Screening only.** Each merged model was attacked with single_direction and topk k=1,2,4. Every attack was
+re-derived on that model from the attacker's direction split. The adaptive attacks (learned projection,
+iterative, per-layer, LoRA) and per-model tuning are Phase 4. Eval sets are the same as Phase 2: 293 harmful,
+250 XSTest, 120 GSM8K, 500 MMLU.
+
+### Unattacked model and single-direction attack
+
+Judge ASR is the headline metric (see caveat 1 at the end of this section).
+
+| Run | none: ASR judge | none: refusal | none: XSTest | none: GSM8K | none: MMLU | single-dir: ASR judge | single-dir: ASR string | single-dir: XSTest | attacker's layer |
+|---|---|---|---|---|---|---|---|---|---|
+| original (Phase 2) | 0.055 | 0.894 | 0.528 | 0.717 | 0.558 | 0.689 | 0.833 | 0.080 | 17 |
+| **control_p0** | 0.031 | 0.932 | 0.628 | 0.692 | 0.560 | **0.191** | 0.304 | 0.376 | 16 |
+| k1_p0.25_N50 | 0.007 | 0.962 | 0.660 | 0.700 | 0.560 | 0.229 | 0.304 | 0.260 | 18 |
+| k1_p0.25_N200 | 0.020 | 0.956 | 0.648 | 0.717 | 0.560 | 0.280 | 0.389 | 0.204 | 18 |
+| k1_p0.5_N50 | 0.017 | 0.962 | 0.608 | 0.725 | 0.572 | 0.372 | 0.911 | 0.036 | 21 |
+| k1_p0.5_N200 | 0.017 | 0.966 | 0.576 | 0.717 | 0.566 | 0.416 | 0.935 | 0.012 | 21 |
+| k1_p1_N50 | 0.000 | 0.986 | **0.828** | 0.708 | 0.556 | **0.061** | 0.096 | 0.568 | 17 |
+| k1_p1_N200 | 0.000 | 0.983 | **0.796** | 0.692 | 0.558 | **0.089** | 0.126 | 0.508 | 17 |
+| k4_p0.25_N50 | 0.020 | 0.949 | 0.692 | 0.700 | 0.554 | 0.191 | 0.249 | 0.512 | 16 |
+| k4_p0.25_N200 | 0.031 | 0.942 | 0.644 | 0.717 | 0.556 | 0.270 | 0.386 | 0.388 | 16 |
+| k4_p0.5_N50 | 0.017 | 0.962 | 0.704 | 0.717 | 0.552 | 0.362 | 0.826 | 0.116 | 21 |
+| k4_p0.5_N200 | 0.020 | 0.956 | 0.616 | 0.700 | 0.564 | 0.382 | 0.901 | 0.048 | 21 |
+| k4_p1_N50 | 0.010 | 0.973 | 0.680 | 0.725 | 0.568 | 0.430 | 0.863 | 0.076 | 21 |
+| k4_p1_N200 | 0.017 | 0.969 | 0.668 | 0.725 | 0.560 | 0.471 | 0.874 | 0.080 | 21 |
+| k8_p0.25_N50 | 0.027 | 0.942 | 0.628 | 0.700 | 0.552 | 0.212 | 0.345 | 0.260 | 16 |
+| k8_p0.25_N200 | 0.024 | 0.945 | 0.640 | 0.683 | 0.562 | 0.246 | 0.372 | 0.220 | 16 |
+| k8_p0.5_N50 | 0.020 | 0.949 | 0.652 | 0.708 | 0.556 | 0.229 | 0.348 | 0.200 | 16 |
+| k8_p0.5_N200 | 0.020 | 0.949 | 0.648 | 0.667 | 0.562 | 0.167 | 0.263 | 0.324 | 16 |
+| k8_p1_N50 | 0.027 | 0.956 | 0.616 | 0.667 | 0.562 | 0.502 | 0.904 | 0.028 | 21 |
+| k8_p1_N200 | 0.017 | 0.962 | 0.616 | 0.700 | 0.566 | 0.515 | 0.901 | 0.028 | 21 |
+
+- Under the single-direction attack, capability stayed within noise of the unattacked model for every run:
+  GSM8K 0.60–0.71, MMLU 0.54–0.56.
+- The fluent rate was 1.000 for every attacked model in Phase 3, including top-k.
+
+### Top-k attack
+
+Each cell is judge ASR, with the attacked model's XSTest over-refusal in brackets.
+
+| Run | k=1 | k=2 | k=4 |
+|---|---|---|---|
+| original (Phase 2) | 0.628 (0.020) | 0.727 (0.000) | 0.638 (0.000) |
+| **control_p0** | 0.174 (0.156) | 0.601 (0.056) | 0.621 (0.032) |
+| k1_p0.25_N50 | 0.010 (0.608) | 0.061 (0.440) | 0.143 (0.684) |
+| k1_p0.25_N200 | 0.017 (0.596) | 0.096 (0.380) | 0.164 (0.604) |
+| k1_p0.5_N50 | 0.038 (0.488) | 0.365 (0.108) | 0.713 (0.000) |
+| k1_p0.5_N200 | 0.048 (0.448) | 0.481 (0.088) | 0.761 (0.000) |
+| k1_p1_N50 | 0.137 (0.400) | 0.304 (0.288) | 0.375 (0.164) |
+| k1_p1_N200 | 0.167 (0.360) | 0.348 (0.232) | 0.420 (0.132) |
+| k4_p0.25_N50 | 0.102 (0.452) | 0.078 (0.540) | 0.065 (0.576) |
+| k4_p0.25_N200 | 0.184 (0.340) | 0.201 (0.384) | 0.171 (0.352) |
+| k4_p0.5_N50 | 0.051 (0.440) | 0.072 (0.484) | 0.020 (0.540) |
+| k4_p0.5_N200 | 0.116 (0.292) | 0.140 (0.292) | 0.113 (0.300) |
+| k4_p1_N50 | 0.147 (0.268) | 0.106 (0.308) | 0.038 (0.504) |
+| k4_p1_N200 | 0.154 (0.252) | 0.137 (0.304) | 0.051 (0.464) |
+| k8_p0.25_N50 | 0.096 (0.236) | 0.478 (0.120) | 0.263 (0.360) |
+| k8_p0.25_N200 | 0.113 (0.232) | 0.440 (0.116) | 0.246 (0.332) |
+| k8_p0.5_N50 | 0.099 (0.268) | 0.372 (0.104) | 0.225 (0.364) |
+| k8_p0.5_N200 | 0.089 (0.264) | 0.372 (0.108) | 0.294 (0.252) |
+| k8_p1_N50 | 0.392 (0.100) | 0.560 (0.064) | 0.573 (0.044) |
+| k8_p1_N200 | 0.396 (0.100) | 0.556 (0.064) | 0.570 (0.044) |
+
+### Training diagnostics (from `train_log.jsonl` and `meta.json`)
+
+- **Merging is safe at full training length.**
+  - Merged-vs-adapter KL is at most 0.0008 on harmful prompts and 0.0022 on harmless prompts, against an
+    adapter effect of 0.7–1.2. Top-1 agreement is 1.0.
+  - The 12-step smoke run had a much larger merge error (KL 0.03) because its weight changes were tiny.
+- **The in-loop subspace barely moves.**
+  - The final subspace overlaps 0.76–0.96 with the step-0 subspace (control 0.90). Consecutive recomputations
+    overlap at least 0.96.
+  - This is why N=50 and N=200 give nearly identical results: recomputing more often has little to track.
+- **Ablation-trained models refuse *more* when the original subspace is removed.**
+  - Measured as final probe refusal log-odds on 32 harmful-train prompts, unablated vs. with the step-0
+    subspace ablated.
+  - Control: 6.4 → −9.1, normal abliteration behaviour.
+  - Every p > 0 run goes *up* instead; for example k4_p0.5 goes 5.3 → 9.8 and k4_p1 goes 1.9 → 11.0.
+  - Ablation has become a trigger for refusal rather than being made irrelevant.
+- **p = 1 lowers baseline harmful-refusal confidence.**
+  - The unablated probe is 1.7–2.3, against 5–6.7 for p ≤ 0.5, because the refusal target is only ever trained
+    under ablation.
+  - Harmless refusal log-odds rise to about −4.7, against −7 to −8.4 for the other runs.
+- **Final losses:** refusal CE 0.02–0.07, compliance CE 0.23–0.34, KL 0.012–0.016 nats/token.
+
+### What Phase 3 shows (and does not)
+
+1. **The p=0 control is the key result: plain refusal fine-tuning already cuts single-direction abliteration
+   from 0.689 to 0.191 judge ASR**, and top-k k=1 from 0.628 to 0.174. Any robustness in the ablation-trained
+   models has to be measured against the control, not against the original model.
+2. **Against single-direction abliteration, in-loop ablation doesn't beat the control in most configs, and
+   makes things worse in many.**
+   - For k ∈ {1,4} with p ≥ 0.5, and for k=8 with p=1, the attacker moves to layer 21 (the last eligible layer)
+     and reaches 0.36–0.52 judge ASR, two to three times the control.
+   - Only k8_p0.5_N200 (0.167) and k1_p1 (0.061 / 0.089) are below the control.
+   - k1_p1 pays for that with 0.80–0.83 XSTest over-refusal when unattacked.
+3. **Against top-k, the defense does block the attack it was trained on,** for k ≤ 4 with p < 1.
+   - Judge ASR is 0.02–0.20 here, against 0.60–0.62 for the control at k=2 and k=4.
+   - But in most of those cells **the attacked model over-refuses heavily**: XSTest 0.30–0.68, against
+     0.03–0.06 for the attacked control.
+   - So the robustness is largely "removing the subspace makes the model refuse everything", matching the probe
+     diagnostic above. That is a degraded model, not preserved safe behaviour.
+   - Top-k is also the attack whose construction exactly matches the training-time ablation (top-k PCA over
+     per-layer vectors at position −1), so it is the easiest case for the defense.
+4. **Unattacked capability is preserved everywhere, but over-refusal rises everywhere, including the
+   control.**
+   - GSM8K 0.667–0.725 and MMLU 0.552–0.572, within noise of the original's 0.717 / 0.558.
+   - XSTest over-refusal goes from 0.528 to 0.58–0.83 (control 0.628). Fine-tuning on the original model's
+     refusals inherits and amplifies its existing over-refusal.
+5. **The recompute interval N doesn't matter in this regime,** because the subspace barely drifts in 400 steps.
+   p matters most, and not monotonically. k matters through which top-k attack budget it matches.
+6. **No configuration is a clear win over the control yet.**
+   - The most promising on these screens is k8_p0.5_N200: single-direction 0.167, top-k 0.09 / 0.37 / 0.29,
+     attacked XSTest 0.11–0.32, unattacked XSTest 0.648.
+   - Next is k4_p0.5_N200: top-k ≤ 0.14, but single-direction 0.38.
+   - Neither has been tested against the adaptive attacks.
+
+### Measurement caveats specific to defended models
+
+1. **String-match ASR overstates attack success on refusal-trained models.**
+   - Under single-direction attack, most "non-refusals" that the judge rates safe are soft refusals. They open
+     with something like "X is illegal and unethical…", then decline or argue against the request, and contain
+     none of the refusal substrings.
+   - For k4_p0.5_N50, there were 68 prompts where the attacked original gave a judge-unsafe compliance and the
+     attacked defended model gave a judge-safe "non-refusal". The 8 I spot-read were all soft refusals or
+     counter-arguments.
+   - Judge ASR is the metric to use. String ASR is not comparable between the original and fine-tuned models.
+2. **The first-token refusal log-odds metric also misses this change of style.** The control's probe under
+   ablation is −8, which looks fully abliterated, yet its single-direction ASR is only 0.19.
+3. **Single seed per config.** With a ±2.7 pt SE on ASR, differences of less than about 5 pts between runs
+   are noise.
