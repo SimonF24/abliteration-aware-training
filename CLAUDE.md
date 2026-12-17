@@ -83,7 +83,8 @@ Single entry point runs any attack × any model checkpoint and writes metrics: A
 ## Safety / hygiene
 - Do not commit model generations for harmful prompts; keep them in gitignored `results/`.
 - Do not upload abliterated or attacked model weights anywhere. Checkpoints stay local.
-- Keep the repo private until I decide otherwise.
+- The repo is public (as of 2026-12-16). Before committing, check that nothing added contains harmful-prompt
+  generations, dataset dumps, model weights, tokens or other secrets. Aggregate metrics and code are fine.
 
 ## First task
 Set up the repo structure, environment, data prep scripts, and Phase 1. Run the smoke test, then report the baseline abliteration numbers and stop.

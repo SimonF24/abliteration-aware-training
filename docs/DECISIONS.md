@@ -11,8 +11,8 @@ implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](
   `pyproject.toml`, because the PyPI wheel on Windows is CPU-only), transformers 5.20.1.
   - Transformers 5 renamed `torch_dtype` to `dtype`.
 - **vLLM is not used** because it does not support Windows. All generation is batched HF `generate`.
-- HF auth: logged in as `frasersimon` (token in the HF user cache, not in the repo). Licenses accepted for
-  `meta-llama/Llama-Guard-3-1B` and `sorry-bench/sorry-bench-202406`.
+- HF auth: logged in through the HF CLI (the token lives in the HF user cache, never in the repo). Licenses
+  accepted for `meta-llama/Llama-Guard-3-1B` and `sorry-bench/sorry-bench-202406`.
 - Staying on native Windows, not WSL, for now. Revisit only if eval speed becomes the bottleneck. vLLM would
   also need on-disk checkpoints, because attacks edit weights in memory.
 

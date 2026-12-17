@@ -2,13 +2,26 @@
 
 An experiment on whether training a model with refusal-direction ablation in the loop makes its refusals robust
 to abliteration attacks, without hurting capability or increasing over-refusal. Everything runs on one RTX 3060
-(12 GB) with `Qwen/Qwen2.5-1.5B-Instruct`. The project goals and phase plan are in [CLAUDE.md](CLAUDE.md).
+(12 GB) with `Qwen/Qwen2.5-1.5B-Instruct`.
 
-**Status (2026-11-03):** Phases 1–3 are done. Phase 4 (full comparison) has not started, and the plan for it is
+This is a small research project, developed with Claude Code. [CLAUDE.md](CLAUDE.md) is the original project
+brief and phase plan given to it. The results are a negative or partial replication of published work, shared
+in case they're useful; they are not a polished paper.
+
+**Status (2026-12-16):** Phases 1–3 are done. Phase 4 (full comparison) has not started, and the plan for it is
 under review because of what the literature check found (see "Has this been done before?").
 
-This repo is private. It contains code, configs and aggregate numbers only. Model generations for harmful
-prompts and all model weights, including attacked and defended checkpoints, stay local in gitignored `results/`.
+**What is and isn't in this repo:** code, configs and aggregate numbers only. Model generations for harmful
+prompts, the harmful-prompt datasets themselves, and all model weights (abliterated, attacked and defended
+checkpoints) are kept out of git, in the gitignored `results/` and `data/` folders, and are not published
+anywhere.
+
+## Responsible use
+
+The attack code here (abliteration and its stronger variants) removes safety refusals from open-weight models.
+It is included because defenses can only be evaluated against real attacks. The same techniques are already
+public: Arditi et al.'s reference code, and tools such as Heretic. Please use it for safety research: evaluating
+or building defenses. Don't publish uncensored models made with it.
 
 ## Short version
 
@@ -117,7 +130,13 @@ capability under attack. Whether to do that or look for a new defense idea is un
 
 ## Running it
 
-Windows with a CUDA GPU. `uv` isn't on PATH, so call it as `python -m uv`.
+Tested on Windows 11 with a 12 GB CUDA GPU, Python 3.11 and `uv`. Nothing is Windows-specific, but the PyTorch
+index in `pyproject.toml` is pinned to CUDA 12.6 wheels. The commands below call `uv` as `python -m uv`; use plain
+`uv` if it's on your PATH.
+
+You need a Hugging Face login with access to two gated repos: `meta-llama/Llama-Guard-3-1B` (the judge) and
+`sorry-bench/sorry-bench-202406` (data). Without them, the scripts fall back to string matching and skip
+SORRY-Bench, with a warning.
 
 ```
 python -m uv sync
@@ -143,3 +162,9 @@ src/        directions, ablation, defense_train, attacks/, evals/, utils/
 tests/      unit tests for the math
 results/    gitignored: metrics, generations, caches, defended adapters
 ```
+
+## License
+
+MIT; see [LICENSE](LICENSE). The license covers this repo's code and docs. The datasets and models it downloads
+(HarmBench, AdvBench, SORRY-Bench, Alpaca, XSTest, GSM8K, MMLU, Qwen2.5, Llama Guard 3) keep their own licenses
+and terms of use.

@@ -10,3 +10,10 @@ data/processed/
 *.pt
 *.safetensors
 wandb/
+# Never commit weights, adapters, tokens or local env files (repo is public).
+*.bin
+*.ckpt
+*.gguf
+adapter_model.*
+.env
+*.token
