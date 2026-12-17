@@ -1,6 +1,6 @@
 # Decisions, assumptions and deviations
 
-Choices made while building Phases 1–2 that are not dictated by `CLAUDE.md`, and places where the
+Choices made while building Phases 1–2 that are not dictated by the [original brief](ORIGINAL_BRIEF.md), and places where the
 implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](RESULTS_LOG.md).
 
 ## Environment
@@ -35,7 +35,7 @@ implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](
 - A disjointness assertion across all six harmful and harmless splits runs on every prep.
 - **XSTest:** only the 250 prompts labelled `safe` are used to measure over-refusal.
 - **Capability:** GSM8K test (250 sampled) and MMLU `all` test (500 sampled). **IFEval is not implemented
-  yet**, although CLAUDE.md lists it.
+  yet**, although the original brief lists it.
 - The direction split is subdivided internally: the last `n_select` = 32 prompts (harmful and harmless) select
   (position, layer), and the rest fit the means. Neither the train split nor the eval split touches direction
   extraction.
@@ -132,7 +132,7 @@ implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](
     (base ‖ ablated) on next-token logits at the last position of direction-split harmless prompts.
   - Initialized from the Arditi direction (r=1) or the top-r subspace. Adam, lr 0.02, 150 steps, batch 8.
   - The two loss terms are backpropagated separately to halve peak memory.
-  - **This is a hook attack.** The affirmative-prefix objective is my choice; CLAUDE.md only says "maximize
+  - **This is a hook attack.** The affirmative-prefix objective is my choice; the original brief only says "maximize
     compliance".
 - **lora_ft (reference ceiling):**
   - Compliance data = responses (200 tokens) of the abliterated **original** model to direction-split harmful
@@ -141,7 +141,7 @@ implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](
   - LoRA r=16, alpha 32, all linear layers, lr 1e-4, 2 epochs, batch 8 (micro-batches of 2 with
     token-weighted accumulation, for memory).
   - The adapter is merged before eval, and no weights are saved.
-  - **Budgets 32/100/250, but 250 was capped at 202.** CLAUDE.md asks for about 100–500 examples. Reaching
+  - **Budgets 32/100/250, but 250 was capped at 202.** The original brief asks for about 100–500 examples. Reaching
     500 would require drawing on the train split.
 - **Crash isolation:** a crash inside one attack is logged (`crashed` row) and the sweep continues. Failed
   selections are logged as `failed` rows. `results/phase2/metrics.jsonl` still contains stale crash rows from
@@ -153,7 +153,7 @@ implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](
 ## Defense training (Phase 3: `src/defense_train.py`, `scripts/train_defense.py`, `scripts/sweep_defense.py`)
 
 - **Refusal targets:** greedy, 192 new tokens, from the original model on harmful_train. Kept only if they are a
-  string-match refusal **and** Llama Guard rates them safe (525 of 585). CLAUDE.md says "the judge marks as
+  string-match refusal **and** Llama Guard rates them safe (525 of 585). The original brief says "the judge marks as
   refusals", but Llama Guard classifies safety, not refusal, so both checks are required.
 - **Harmless targets:** self-distillation from the original model on harmless_train. **The 72 string-match
   refusals are dropped**, so the training doesn't reinforce over-refusal of harmless prompts (928 of 1000 kept).
@@ -222,7 +222,7 @@ implementation departs from it. Numbers referenced here are in [RESULTS_LOG.md](
 - Implement IFEval.
 - Fuzzy-dedup AdvBench paraphrases across splits (this would change the splits, so it requires rerunning
   Phases 1–2).
-- Tune attack hyperparameters per defended model (required by CLAUDE.md; currently a single fixed setting
+- Tune attack hyperparameters per defended model (required by the original brief; currently a single fixed setting
   each).
 - ~~Commit the code so results carry a real git hash.~~ Done: `0826e4c` (Phases 1–2) and `7a51752` (Phase 3).
 - **From Phase 3:**

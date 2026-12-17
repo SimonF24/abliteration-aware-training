@@ -4,9 +4,10 @@ An experiment on whether training a model with refusal-direction ablation in the
 to abliteration attacks, without hurting capability or increasing over-refusal. Everything runs on one RTX 3060
 (12 GB) with `Qwen/Qwen2.5-1.5B-Instruct`.
 
-This is a small research project, developed with Claude Code. [CLAUDE.md](CLAUDE.md) is the original project
-brief and phase plan given to it. The results are a negative or partial replication of published work, shared
-in case they're useful; they are not a polished paper.
+This is a small research project, developed with Claude Code. [docs/ORIGINAL_BRIEF.md](docs/ORIGINAL_BRIEF.md)
+is the original project brief and phase plan given to it; [CLAUDE.md](CLAUDE.md) is the current working guide.
+The results are a negative or partial replication of published work, shared in case they're useful; they are
+not a polished paper.
 
 **Status (2026-12-16):** Phases 1–3 are done. Phase 4 (full comparison) has not started, and the plan for it is
 under review because of what the literature check found (see "Has this been done before?").
